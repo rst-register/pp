@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ใบคำร้องขอ ปพ.1 และ ปพ.7</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Mali:wght@600&display=swap" rel="stylesheet">
+<style>
+/* หน้ากรอกคำร้อง ปพ.1 / ปพ.7 — หน้าเดียวจบ · สี/ฟอนต์ตามหน้า "ระบบเช็คชื่อ" ของโรงเรียน
+   เค้าโครง: จอกว้าง = สรุปสดทางซ้าย + ฟอร์มยาวทางขวา · มือถือ = แถบความคืบหน้าติดบน + ฟอร์มเรียงลง
+   POST ไป doPost ใน Code.gs ลง Sheet เดิม · ไฟล์นี้โฮสต์นอก Apps Script เพื่อให้เปิดใน Facebook ได้
+   สำเนาของ webapp/request.html แก้หน้าหนึ่งต้องแก้อีกหน้า */
+:root {
+  --forest:#0F3D2E; --forest-2:#164C39; --emerald:#1B6B47; --gold:#E2AE34; --gold-deep:#8A5F0A;
+  --red:#B8322A; --mist:#EEF2EC; --ink:#13241C; --mut:#5B6B62; --line:#D5DDD6; --white:#FFFFFF;
+  --pale:#F8FBF7; --cream:#FBF5E4; --track:#2C5E4B; --soft:#C9D8CF; --redbg:#FBEDEB;
+  --display:'Anuphan','IBM Plex Sans Thai',sans-serif; --body:'IBM Plex Sans Thai',sans-serif;
+  color-scheme: light;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--mist); color:var(--ink); font:400 16px/1.55 var(--body);
+  padding-left:max(0px, env(safe-area-inset-left,0px)); padding-right:max(0px, env(safe-area-inset-right,0px)); }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); z-index:30; background:var(--forest); }
+button, input, select { font:inherit; color:inherit; }
+:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+[hidden] { display:none !important; }
+.in { max-width:1120px; margin:0 auto; padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); }
+
+/* แถบหัว */
+.bar { background:var(--forest); color:var(--white); border-bottom:3px solid var(--gold); }
+.bar .in { display:flex; align-items:center; gap:14px; padding-block:10px; }
+.bar img { width:40px; height:auto; display:block; }
+.bar b { display:block; font:600 18px/1.25 var(--display); }
+.bar span { display:block; font-size:14px; color:var(--soft); line-height:1.25; }
+.bar .tag { margin-left:auto; font:600 14px var(--display); color:var(--gold); text-align:right; }
+
+.mock { background:var(--cream); color:var(--gold-deep); font-size:14px; border-bottom:1px solid #ECDDB0; }
+.mock .in { display:flex; gap:10px 16px; flex-wrap:wrap; align-items:center; padding-block:8px; }
+.mock button { border:1px solid var(--gold-deep); background:transparent; color:var(--gold-deep); border-radius:6px; padding:3px 12px; cursor:pointer; font-size:14px; }
+.mock button:hover { background:var(--gold-deep); color:var(--white); }
+
+/* แถบความคืบหน้าบนมือถือ */
+.prog { position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:var(--forest); color:var(--white); border-bottom:3px solid var(--gold); }
+.prog .in { display:flex; align-items:center; gap:14px; padding-block:9px; }
+.prog .t { font-size:14px; color:var(--soft); white-space:nowrap; }
+.prog .t b { font:700 20px var(--display); color:var(--gold); }
+.meter { flex:1; height:6px; border-radius:3px; background:var(--track); overflow:hidden; min-width:0; }
+.meter i { display:block; height:100%; width:0; background:var(--gold); transition:width .25s; }
+
+/* หัวเรื่อง */
+.hero { padding-block:28px 8px; }
+.hero p.k { margin:0 0 6px; font-size:14px; color:var(--emerald); font-weight:600; }
+h1 { margin:0; font:700 clamp(30px,5vw,44px)/1.12 var(--display); text-wrap:balance; }
+.lead { margin:10px 0 0; color:var(--mut); max-width:56ch; }
+
+/* โครงหน้า */
+.grid { display:grid; grid-template-columns:minmax(0,1fr); gap:28px; padding-block:20px 72px; align-items:start; }
+.sum { display:none; }
+@media (min-width:960px) {
+  .grid { grid-template-columns:330px minmax(0,1fr); gap:44px; }
+  .sum { display:block; position:sticky; top:24px; }
+  .prog { display:none; }
+}
+
+/* สรุปสด (จอกว้าง) */
+.sum-in { background:var(--forest); color:var(--white); border-radius:6px; padding:26px 24px 24px; border-bottom:4px solid var(--gold); }
+.sum small { display:block; color:var(--soft); font-size:14px; }
+.sum .big { font:700 64px/1 var(--display); color:var(--gold); font-variant-numeric:tabular-nums; margin:2px 0 12px; }
+.sum .big span { font-size:26px; color:var(--soft); font-weight:600; }
+.sum hr { border:0; border-top:1px solid var(--track); margin:20px 0 16px; }
+.sum dl { margin:0; display:grid; gap:14px; }
+.sum dt { color:var(--soft); font-size:14px; }
+.sum dd { margin:2px 0 0; font-weight:500; }
+.sum dd.empty { color:#8FB09F; font-weight:400; }
+.sum ul { margin:0; padding:0; list-style:none; display:grid; gap:4px; }
+.sum li::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--gold); margin-right:10px; vertical-align:middle; }
+.pill { display:inline-block; background:var(--gold); color:var(--forest); font-weight:600; font-size:14px; padding:2px 12px; border-radius:20px; }
+
+/* ส่วนของฟอร์ม */
+form { display:grid; gap:20px; min-width:0; }
+.sec { background:var(--white); border:1px solid var(--line); border-radius:6px; padding:24px 22px 26px; display:grid; gap:20px; min-width:0; }
+.sec > h2 { margin:0; display:flex; align-items:center; gap:12px; font:600 22px/1.2 var(--display); }
+.sec > h2 .n { flex:none; width:32px; height:32px; display:grid; place-items:center; background:var(--forest); color:var(--gold); border-radius:6px; font:700 17px var(--display); }
+.sec > h2 small { font:400 14px var(--body); color:var(--mut); margin-left:auto; }
+.row { display:grid; gap:20px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media (max-width:640px) { .row { grid-template-columns:minmax(0,1fr); } .sec { padding:20px 16px 22px; } }
+.field { display:grid; gap:6px; align-content:start; min-width:0; }
+.field > label, .field > .lab { font-weight:600; }
+.help { margin:-2px 0 0; color:var(--mut); font-size:14px; }
+.err { margin:0; color:var(--red); font-size:14px; display:none; }
+.bad .err { display:block; }
+.inp { width:100%; height:54px; padding:0 14px; background:var(--white); border:1.5px solid var(--line); border-radius:6px; font-size:17px; }
+.inp::placeholder { color:#9BA9A1; }
+.inp:hover { border-color:#AEBBB3; }
+.inp:focus { outline:none; border-color:var(--emerald); box-shadow:0 0 0 3px rgba(27,107,71,.18); }
+.bad .inp, .bad .chips label, .bad .cards .card { border-color:var(--red); }
+.bad .inp { background:var(--redbg); }
+.num { font:600 26px var(--display); letter-spacing:.5em; text-indent:.5em; text-align:center; color:var(--forest); }
+select.inp { appearance:none; padding-right:36px; background:var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%230F3D2E' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center; }
+.dob { display:grid; grid-template-columns:.8fr 1.6fr 1.1fr; gap:10px; }
+.pfx { display:grid; grid-template-columns:210px minmax(0,1fr); gap:10px; }
+@media (max-width:640px) { .pfx { grid-template-columns:minmax(0,1fr); } }
+
+/* ชิปเลือกข้อเดียว */
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chips input { position:absolute; opacity:0; width:1px; height:1px; }
+.chips label { min-height:48px; padding:0 18px; display:inline-flex; align-items:center; justify-content:center; background:var(--white); border:1.5px solid var(--line); border-radius:6px; cursor:pointer; font-weight:500; user-select:none; text-align:center; }
+.chips label:hover { border-color:var(--emerald); background:var(--pale); }
+.chips input:checked + label { background:var(--forest); border-color:var(--forest); color:var(--white); }
+.chips input:focus-visible + label { outline:3px solid var(--gold); outline-offset:2px; }
+.chips.six label { flex:1 1 0; min-width:54px; padding:0 8px; }
+.chips.three label { flex:1 1 150px; min-height:56px; }
+
+/* การ์ดเลือกเอกสาร */
+.cards { display:grid; gap:12px; }
+.card { position:relative; display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:start; padding:16px 16px 16px 16px; background:var(--white); border:1.5px solid var(--line); border-radius:6px; cursor:pointer; }
+.card:hover { border-color:var(--emerald); background:var(--pale); }
+.card input { position:absolute; opacity:0; width:1px; height:1px; }
+.card .box { width:26px; height:26px; border:2px solid #9BB0A4; border-radius:5px; margin-top:2px; display:grid; place-items:center; background:var(--white); }
+.card .box::after { content:""; width:12px; height:7px; border-left:3px solid var(--white); border-bottom:3px solid var(--white); transform:rotate(-45deg) translate(1px,-1px); opacity:0; }
+.card:has(input:checked) { border-color:var(--emerald); background:var(--pale); box-shadow:inset 0 0 0 1px var(--emerald); }
+.card:has(input:checked) .box { background:var(--emerald); border-color:var(--emerald); }
+.card:has(input:checked) .box::after { opacity:1; }
+.card:has(input:focus-visible) { outline:3px solid var(--gold); outline-offset:2px; }
+.card b { display:block; font:600 20px/1.25 var(--display); }
+.card .sub { display:block; color:var(--mut); font-size:15px; margin-top:2px; }
+.badge { display:inline-block; margin-top:8px; font-size:13px; font-weight:600; padding:1px 10px; border-radius:20px; background:var(--cream); color:var(--gold-deep); border:1px solid #ECDDB0; }
+.badge.no { background:var(--mist); color:var(--mut); border-color:var(--line); }
+
+/* การ์ดเด่น: ปพ.1 แบบ 1 หน้า สำหรับ ม.3 ที่สมัครต่อ ม.4 โรงเรียนนี้ */
+.hero-card { position:relative; display:grid; grid-template-columns:auto minmax(0,1fr); gap:18px; align-items:start; padding:26px 24px 26px 22px; background:var(--forest); color:var(--white); border:3px solid var(--gold); border-radius:6px; cursor:pointer; box-shadow:0 0 0 2px var(--white), 0 0 0 4px var(--forest); }
+.hero-card:hover { background:var(--forest-2); }
+.hero-card input { position:absolute; opacity:0; width:1px; height:1px; }
+.hero-card .box { width:34px; height:34px; border:3px solid var(--gold); border-radius:6px; margin-top:6px; display:grid; place-items:center; }
+.hero-card .box::after { content:""; width:16px; height:9px; border-left:4px solid var(--forest); border-bottom:4px solid var(--forest); transform:rotate(-45deg) translate(1px,-2px); opacity:0; }
+.hero-card:has(input:checked) { background:var(--forest-2); box-shadow:0 0 0 2px var(--white), 0 0 0 5px var(--gold); }
+.hero-card:has(input:checked) .box { background:var(--gold); }
+.hero-card:has(input:checked) .box::after { opacity:1; }
+.hero-card:has(input:focus-visible) { outline:3px solid var(--gold); outline-offset:5px; }
+.hc-tag { display:inline-block; background:var(--gold); color:var(--forest); font:600 14px var(--display); padding:2px 12px; border-radius:20px; }
+.hero-card b { display:block; margin-top:10px; font:700 clamp(32px,6vw,46px)/1.1 var(--display); color:var(--white); }
+.hc-sub { display:block; margin-top:8px; font-size:clamp(18px,3.2vw,22px); line-height:1.4; color:var(--soft); }
+.hc-sub u { color:var(--gold); font-weight:600; text-decoration:none; border-bottom:2px solid var(--gold); }
+.hc-flags { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.hc-nophoto { background:var(--white); color:var(--forest); font:700 19px/1.4 var(--display); padding:4px 14px; border-radius:6px; border-left:5px solid var(--gold); }
+.hc-warn { background:var(--redbg); color:var(--red); font-weight:600; padding:4px 14px; border-radius:6px; border-left:5px solid var(--red); }
+/* กติกาเรื่องรูป: เอกสารไหนต้องแนบ / ไม่ต้องแนบ */
+.rule { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; text-align:left; }
+@media (max-width:640px) { .rule { grid-template-columns:minmax(0,1fr); } }
+.rule > div { background:var(--white); border:2px solid var(--line); border-radius:6px; padding:10px 14px 12px; }
+.rule > .yes { border-color:var(--gold); }
+.rule h4 { margin:0 0 6px; font:700 18px/1.3 var(--display); color:var(--mut); }
+.rule .yes h4 { color:var(--gold-deep); }
+.rule ul { margin:0; padding-left:1.2em; display:grid; gap:3px; font-weight:500; color:var(--ink); }
+.ptag { display:inline-block; margin-left:6px; padding:0 9px; border-radius:20px; font-size:13px; font-weight:600; background:var(--mist); color:var(--mut); white-space:nowrap; }
+.ptag.need { background:var(--gold); color:var(--forest); }
+.nophoto { width:min(560px,100%); text-align:center; background:var(--white); border:2px solid var(--emerald); border-radius:6px; padding:14px 18px; font:700 20px/1.4 var(--display); color:var(--emerald); }
+.nophoto span { display:block; font:400 15px var(--body); color:var(--mut); }
+@media (max-width:420px) { .hero-card { padding:22px 16px; gap:14px; } }
+.or { margin:6px 0 -4px; color:var(--mut); font-size:14px; font-weight:600; }
+.gwarn { margin:0; padding:10px 14px; background:var(--cream); border:1px solid #ECDDB0; border-left:5px solid var(--gold-deep); border-radius:6px; color:var(--gold-deep); font-weight:500; }
+
+/* จำนวนเทอม */
+.step { display:inline-flex; align-items:center; border:1.5px solid var(--line); border-radius:6px; overflow:hidden; width:max-content; background:var(--white); }
+.step button { width:56px; height:54px; border:0; background:var(--mist); font:600 26px var(--display); cursor:pointer; color:var(--forest); }
+.step button:hover { background:var(--forest); color:var(--white); }
+.step output { min-width:96px; text-align:center; font:700 28px var(--display); color:var(--forest); font-variant-numeric:tabular-nums; }
+.step output.empty { color:#9BA9A1; }
+.bad .step { border-color:var(--red); }
+
+/* คำแนะนำส่งรูป — ใช้กรอบซุ้มทองแบบเดียวกับหน้าเช็คชื่อ */
+.photo { display:grid; grid-template-columns:auto 1fr; gap:22px; background:var(--cream); border:1px solid #ECDDB0; border-radius:6px; padding:20px; }
+@media (max-width:640px) { .photo { grid-template-columns:minmax(0,1fr); justify-items:start; } }
+.arch { width:93px; height:120px; background:var(--white); border:6px solid var(--gold); border-radius:3px; box-shadow:0 0 0 2px var(--cream), 0 0 0 4px #B8892A; display:grid; place-items:center; text-align:center; font:700 22px/1 var(--display); color:var(--forest); }
+.arch small { display:block; font:500 12px var(--body); color:var(--mut); margin-top:4px; }
+.photo h3 { margin:0 0 6px; font:600 18px var(--display); color:var(--forest); }
+.photo ol { margin:0; padding-left:1.3em; display:grid; gap:4px; }
+.photo p { margin:10px 0 0; font-weight:600; color:var(--gold-deep); }
+
+.agree { display:flex; gap:14px; align-items:flex-start; padding:16px; border:1.5px solid var(--line); border-radius:6px; cursor:pointer; background:var(--white); }
+.agree input { position:absolute; opacity:0; width:1px; height:1px; }
+.agree .box { flex:none; width:26px; height:26px; border:2px solid #9BB0A4; border-radius:5px; display:grid; place-items:center; margin-top:1px; }
+.agree .box::after { content:""; width:12px; height:7px; border-left:3px solid var(--white); border-bottom:3px solid var(--white); transform:rotate(-45deg) translate(1px,-1px); opacity:0; }
+.agree:has(input:checked) { border-color:var(--emerald); background:var(--pale); }
+.agree:has(input:checked) .box { background:var(--emerald); border-color:var(--emerald); }
+.agree:has(input:checked) .box::after { opacity:1; }
+.agree:has(input:focus-visible) { outline:3px solid var(--gold); outline-offset:2px; }
+.bad .agree { border-color:var(--red); background:var(--redbg); }
+
+.go { height:60px; border:0; border-bottom:4px solid var(--gold); border-radius:6px; background:var(--forest); color:var(--white); font:600 20px var(--display); cursor:pointer; width:100%; }
+.go:hover { background:var(--emerald); }
+.fine { margin:0; text-align:center; color:var(--mut); font-size:14px; }
+
+.photo p.pl { margin:0; font-weight:400; color:var(--ink); }
+
+/* ภาพตัวอย่างการส่งรูป (ก่อนกดยืนยัน) — ดัดแปลงจาก ตัวอย่างหนีบรูป.html */
+.demo { border:1.5px solid var(--gold); background:var(--cream); border-radius:6px; padding:20px; display:grid; gap:16px; }
+.demo h3 { margin:0; font:600 18px/1.3 var(--display); color:var(--forest); }
+.demo h3 small { font:400 14px var(--body); color:var(--gold-deep); margin-left:8px; }
+.demo-grid { display:grid; grid-template-columns:auto minmax(0,1fr); gap:28px; align-items:center; }
+@media (max-width:640px) { .demo-grid { grid-template-columns:minmax(0,1fr); justify-items:center; } .demo { padding:16px; } }
+.pic { position:relative; width:300px; height:350px; max-width:100%; }
+.pic .slip { position:absolute; left:0; top:36px; width:292px; height:310px; background:var(--white); border:2px solid var(--line); border-radius:6px; box-shadow:0 8px 22px rgba(0,0,0,.10); transform:rotate(-2deg); padding:158px 20px 0; }
+.pic .ln { font-size:17px; padding:7px 0 3px; border-bottom:2px dashed #B9C2BD; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pic .ln b { color:#0B2C8F; font-family:'Mali','Segoe Print','IBM Plex Sans Thai',cursive; font-weight:600; margin-left:8px; font-size:18px; }
+.pic .ph { position:absolute; left:88px; top:16px; width:118px; height:157px; background:#6F93C9; border:5px solid var(--white); box-shadow:0 5px 14px rgba(0,0,0,.25); transform:rotate(-2deg); overflow:hidden; }
+.pic .ph i { position:absolute; display:block; left:50%; }
+.pic .ph .b { bottom:-18px; width:105px; height:68px; margin-left:-52px; background:#fff; border-radius:50px 50px 0 0; }
+.pic .ph .t { bottom:0; width:16px; height:43px; margin-left:-8px; background:var(--forest); clip-path:polygon(50% 0,100% 30%,70% 100%,30% 100%,0 30%); }
+.pic .ph .h { top:25px; width:60px; height:37px; margin-left:-30px; background:#2A1D17; border-radius:30px 30px 6px 6px; }
+.pic .ph .hd { top:32px; width:53px; height:61px; margin-left:-27px; background:#F1D2B6; border-radius:50% 50% 46% 46%; }
+.pic .clip { position:absolute; left:74px; top:0; width:34px; height:74px; transform:rotate(-2deg); }
+.st { list-style:none; margin:0; padding:0; display:grid; gap:14px; }
+.st li { display:grid; grid-template-columns:40px minmax(0,1fr); gap:12px; align-items:start; }
+.hn { width:40px; height:40px; border-radius:50%; background:var(--forest); color:var(--gold); font:700 20px var(--display); display:grid; place-items:center; }
+.st p { margin:0; padding-top:5px; font-size:18px; line-height:1.4; }
+.st b { color:var(--forest); }
+.warn { margin-top:14px; padding:12px 16px; background:var(--redbg); border-left:5px solid var(--red); border-radius:6px; color:var(--red); font-weight:500; }
+.cap { margin:0; font-size:14px; color:var(--gold-deep); }
+.demo.nopic { border:0; background:none; padding:0; } /* เอกสารที่เลือกไม่ต้องใช้รูป → เหลือแค่ข้อความ "ไม่ต้องแนบรูป" */
+.demo.nopic > :not(#dnote) { display:none; }
+
+/* หน้าหลังส่งสำเร็จ */
+.done { grid-column:1 / -1; display:grid; justify-items:center; text-align:center; gap:10px; padding-block:12px 24px; }
+.done .arch2 { width:min(240px,72%); background:var(--white); border:8px solid var(--gold); border-radius:50% 50% 10px 10px / 30% 30% 10px 10px; box-shadow:0 0 0 2px var(--mist), 0 0 0 4px #B8892A; padding:26px 16px 14px; }
+.done .tick { width:52px; height:52px; border-radius:50%; background:var(--emerald); margin:0 auto 8px; display:grid; place-items:center; }
+.done .tick::after { content:""; width:24px; height:13px; border-left:5px solid var(--white); border-bottom:5px solid var(--white); transform:rotate(-45deg) translate(1px,-2px); }
+/* การ์ดให้นักเรียนแคปเก็บไว้: QR เช็กสถานะ + เลขประจำตัว + เอกสารที่ขอ */
+.keep { width:min(560px,100%); background:var(--white); border:3px solid var(--forest); border-radius:6px; padding:16px 18px 18px; margin-top:8px; }
+.keep-h { margin:0; font:700 26px/1.25 var(--display); color:var(--forest); }
+.keep-s { margin:2px 0 12px; color:var(--mut); }
+.qrbox { width:min(200px,70%); margin:0 auto; }
+.qrbox img { display:block; width:100%; height:auto; image-rendering:pixelated; }
+.keep-id { margin:10px 0 0; color:var(--mut); font-size:15px; }
+.keep-id b { display:block; font:700 30px/1.2 var(--display); letter-spacing:.2em; text-indent:.2em; color:var(--forest); }
+.how { text-align:left; margin:14px 0 0; padding-left:1.4em; display:grid; gap:6px; font-size:17px; }
+.how small { display:block; color:var(--mut); font-size:14px; }
+.keep .recap { width:100%; border:0; border-top:1px solid var(--line); border-radius:0; padding:12px 0 0; margin-top:14px; gap:8px; }
+.todo { width:min(560px,100%); text-align:left; background:var(--cream); border:1px solid #ECDDB0; border-left:5px solid var(--gold-deep); border-radius:6px; padding:14px 18px; }
+.todo h3 { margin:0 0 6px; font:600 19px/1.35 var(--display); color:var(--gold-deep); }
+.todo ol { margin:0; padding-left:1.4em; display:grid; gap:4px; }
+.todo p { margin:8px 0 0; font-weight:600; color:var(--red); }
+.todo .rule { margin:4px 0 12px; }
+.todo .rule ul { padding-left:1.2em; display:grid; list-style:disc; }
+.todo-h { margin:0 0 4px; font:700 17px/1.3 var(--display); color:var(--forest); }
+.done h2 { margin:0; font:700 clamp(28px,4vw,36px)/1.2 var(--display); }
+.done .arch2 h2 { font-size:26px; }
+.recap { width:min(560px,100%); text-align:left; background:var(--white); border:1px solid var(--line); border-radius:6px; padding:18px 20px; display:grid; gap:12px; margin-top:14px; }
+.recap dt { color:var(--mut); font-size:14px; }
+.recap dd { margin:0; font-weight:500; }
+.recap ul { margin:0; padding-left:1.2em; }
+.next { width:min(560px,100%); display:grid; gap:10px; margin-top:6px; }
+.btn2 { display:flex; align-items:center; justify-content:center; height:54px; border-radius:6px; border:1.5px solid var(--forest); background:var(--white); color:var(--forest); font-weight:600; text-decoration:none; cursor:pointer; }
+.btn2.fill { background:var(--forest); color:var(--white); border-bottom:4px solid var(--gold); }
+@media (prefers-reduced-motion: reduce) { .meter i { transition:none; } }
+.go:disabled { opacity:.65; cursor:progress; }
+#sendErr { text-align:center; font-weight:500; padding:10px 14px; background:var(--redbg); border:1px solid #E3B7B2; border-radius:6px; }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="in">
+    <img alt="" src="data:image/webp;base64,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">
+    <div><b>รร.รัตนโกสินทร์สมโภชบางขุนเทียน</b><span>งานทะเบียน · วัดผล</span></div>
+    <div class="tag">ขอ ปพ.<br>ออนไลน์</div>
+  </div>
+</header>
+
+<div class="prog" id="prog"><div class="in">
+  <span class="t">กรอกแล้ว <b id="pc">0</b> / <span id="pt">0</span> ช่อง</span>
+  <div class="meter"><i id="pbar"></i></div>
+</div></div>
+
+<main class="in">
+  <div class="hero">
+    <p class="k">แบบคำร้องออนไลน์</p>
+    <h1>ใบคำร้องขอ ปพ.1 และ ปพ.7</h1>
+    <p class="lead">กรอกให้ครบในหน้านี้ แล้วกดส่งได้เลย ใช้เวลาประมาณ 2 นาที ข้อมูลนี้ใช้เพื่อออกเอกสารเท่านั้น</p>
+  </div>
+
+  <div class="grid" id="grid">
+    <aside class="sum" aria-label="สรุปคำร้อง"><div class="sum-in">
+      <small>กรอกแล้ว</small>
+      <div class="big"><span id="sc">0</span><span> / <span id="st">0</span></span></div>
+      <div class="meter"><i id="sbar"></i></div>
+      <hr>
+      <dl>
+        <div><dt>เอกสารที่ขอ</dt><dd id="sdocs" class="empty">ยังไม่ได้เลือก</dd></div>
+        <div><dt>ผู้ขอ</dt><dd id="swho" class="empty">ยังไม่ได้กรอก</dd></div>
+        <div><dt>ต้องใช้ภายใน</dt><dd id="sdue" class="empty">ยังไม่ได้เลือก</dd></div>
+        <div id="spic" hidden><dt>รูปถ่าย</dt><dd><span class="pill">ต้องส่งรูป 3×4 ซม.</span></dd></div>
+      </dl>
+    </div></aside>
+
+    <form id="f" novalidate>
+      <!-- 1 -->
+      <section class="sec" id="s1">
+        <h2><span class="n">1</span>เอกสารที่ต้องการ<small>เลือกได้มากกว่า 1 ข้อ</small></h2>
+        <div class="field" data-f="doc">
+          <label class="hero-card" data-pp1p hidden>
+            <input type="checkbox" name="doc" id="doc-pp1p" value="ปพ.1 แบบ 1 หน้า (ต่อ ม.4 รร.นี้เท่านั้น)" data-key="pp1p">
+            <span class="box"></span>
+            <span>
+              <span class="hc-tag">สำหรับนักเรียนที่จะสมัครต่อ ม.4</span>
+              <b>ปพ.1 แบบ 1 หน้า</b>
+              <span class="hc-sub">ใช้สมัครต่อ ม.4 ที่ <u>รร.รัตนโกสินทร์สมโภชบางขุนเทียน</u> เท่านั้น</span>
+              <span class="hc-flags"><span class="hc-nophoto">✓ ไม่ต้องแนบรูป</span><span class="hc-warn">ใช้ยื่นสมัครที่โรงเรียนอื่นไม่ได้</span></span>
+            </span>
+          </label>
+          <p class="gwarn" id="gradeWarn" hidden>ปพ.1 แบบ 1 หน้า ขอได้เฉพาะนักเรียน ม.3 ถ้าไม่ได้อยู่ ม.3 ให้ยกเลิกการ์ดนี้</p>
+          <p class="or" data-pp1p hidden>หรือเลือกเอกสารอื่น (เช่น ใช้ยื่นที่โรงเรียนอื่น)</p>
+          <div class="cards">
+            <label class="card"><input type="checkbox" name="doc" id="doc-pp1" value="ปพ.1 (ระเบียนแสดงผลการเรียน)" data-key="pp1" data-photo="1"><span class="box"></span><span><b>ปพ.1</b><span class="sub">ระเบียนแสดงผลการเรียน</span><span class="badge">ติดรูป 3×4 ซม.</span></span></label>
+            <label class="card"><input type="checkbox" name="doc" id="doc-pp7r" value="ปพ.7 (ใบรับรองผลการศึกษา)" data-key="pp7r" data-photo="1"><span class="box"></span><span><b>ปพ.7 ใบรับรองผลการศึกษา</b><span class="sub">ใช้ยื่นสมัครเรียน ขอทุน</span><span class="badge">ติดรูป 3×4 ซม.</span></span></label>
+            <label class="card"><input type="checkbox" name="doc" id="doc-pp7s" value="ปพ.7 (ใบรับรองสภาพการเป็นนักเรียน)" data-key="pp7s"><span class="box"></span><span><b>ปพ.7 ใบรับรองสภาพการเป็นนักเรียน</b><span class="sub">รับรองว่ากำลังศึกษาอยู่</span><span class="badge no">ไม่ต้องใช้รูป</span></span></label>
+          </div>
+          <p class="err">เลือกเอกสารอย่างน้อย 1 อย่าง</p>
+        </div>
+        <div class="field" data-f="terms" id="termsBox" hidden>
+          <span class="lab">จำนวนเทอมของ ปพ.1</span>
+          <p class="help">นับจำนวนเทอมที่ต้องการให้แสดงในระเบียน</p>
+          <div class="step"><button type="button" id="tm" aria-label="ลดหนึ่งเทอม">−</button><output id="tv" class="empty">–</output><button type="button" id="tp" aria-label="เพิ่มหนึ่งเทอม">+</button></div>
+          <input type="hidden" id="terms">
+          <p class="err">เลือกจำนวนเทอม</p>
+        </div>
+        <div class="photo" id="photo" hidden>
+          <div class="arch"><div>3×4<small>ซม.</small></div></div>
+          <div>
+            <h3>เอกสารที่เลือกต้องติดรูปถ่าย 3×4 ซม.</h3>
+            <p class="pl">เตรียมรูปไว้ก่อน ดูวิธีส่งรูปได้ที่ส่วนท้าย ก่อนกดยืนยัน</p>
+            <p>ถ้ายังไม่ได้รับรูป งานทะเบียนจะยังทำเอกสารให้ไม่ได้</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 -->
+      <section class="sec" id="s2">
+        <h2><span class="n">2</span>ข้อมูลนักเรียน</h2>
+        <div class="field" data-f="prefix"><span class="lab">คำนำหน้า</span><div class="chips" data-chips="prefix:ด.ช.|ด.ญ.|นาย|น.ส."></div><p class="err">เลือกคำนำหน้า</p></div>
+        <div class="row">
+          <div class="field" data-f="first"><label for="first">ชื่อ</label><input class="inp" id="first" autocomplete="off"><p class="err">กรอกชื่อ</p></div>
+          <div class="field" data-f="last"><label for="last">นามสกุล</label><input class="inp" id="last" autocomplete="off"><p class="err">กรอกนามสกุล</p></div>
+        </div>
+        <div class="row">
+          <div class="field" data-f="sid"><label for="sid">เลขประจำตัวนักเรียน</label><p class="help">5 หลัก</p><input class="inp num" id="sid" inputmode="numeric" maxlength="5" placeholder="•••••" autocomplete="off"><p class="err">กรอกเลขประจำตัวให้ครบ 5 หลัก</p></div>
+          <div class="field" data-f="phone"><label for="phone">เบอร์โทรศัพท์</label><p class="help">เบอร์ 10 หลัก ไม่ต้องมีขีด</p><input class="inp" id="phone" inputmode="tel" maxlength="10" placeholder="0812345678" autocomplete="off"><p class="err">ใส่เบอร์ 10 หลัก ขึ้นต้นด้วย 0</p></div>
+        </div>
+        <div class="field" data-f="grade"><span class="lab">ขณะนี้กำลังศึกษาอยู่ชั้น</span><div class="chips six" data-chips="grade:ม.1|ม.2|ม.3|ม.4|ม.5|ม.6"></div><p class="err">เลือกชั้น</p></div>
+        <div class="row">
+          <div class="field" data-f="room"><label for="room">ห้อง</label><p class="help" id="roomHelp">เลือกชั้นด้านบนก่อน แล้วใส่เลขห้อง</p><input class="inp num" id="room" inputmode="numeric" maxlength="2" placeholder="•" autocomplete="off"><p class="err">กรอกเลขห้อง</p></div>
+          <div class="field" data-f="dob"><span class="lab">วัน/เดือน/ปี เกิด</span>
+            <div class="dob"><select class="inp" id="dd" aria-label="วัน"></select><select class="inp" id="dm" aria-label="เดือน"></select><select class="inp" id="dy" aria-label="ปี พ.ศ."></select></div>
+            <p class="err">เลือกวัน เดือน ปี เกิดให้ครบ</p></div>
+        </div>
+      </section>
+
+      <!-- 3 -->
+      <section class="sec" id="s3">
+        <h2><span class="n">3</span>บิดา–มารดา และผู้ปกครอง</h2>
+        <div class="field" data-f="father"><label for="father">ชื่อ-สกุลบิดา</label><p class="help">เลือกคำนำหน้า แล้วพิมพ์ชื่อ-สกุล ไม่ต้องพิมพ์คำนำหน้าซ้ำ · ถ้าไม่ทราบใส่ -</p>
+          <div class="pfx"><select class="inp" id="fpfx" aria-label="คำนำหน้าบิดา"><option value="นาย" selected>นาย</option><option value="ว่าที่ร้อยตรี">ว่าที่ร้อยตรี</option><option value="ว่าที่ร้อยโท">ว่าที่ร้อยโท</option><option value="ว่าที่ร้อยเอก">ว่าที่ร้อยเอก</option><option value="ดร.">ดร.</option><option value="other">อื่น ๆ (พิมพ์เอง)</option></select><input class="inp" id="father" autocomplete="off"></div><p class="err">กรอกชื่อ-สกุลบิดา (ไม่ทราบใส่ -)</p></div>
+        <div class="field" data-f="fpfxOther" id="fpfxOtherBox" hidden><label for="fpfxOther">คำนำหน้าบิดา</label><p class="help">เช่น ยศทหาร ตำรวจ หรือคำนำหน้าอื่น</p><input class="inp" id="fpfxOther" autocomplete="off" placeholder="เช่น ร.ต.อ. หรือ พ.ต.ท."><p class="err">ระบุคำนำหน้าบิดา</p></div>
+        <div class="field" data-f="mpfx"><span class="lab">คำนำหน้ามารดา</span><div class="chips" data-chips="mpfx:นาง|น.ส."></div><p class="err">เลือกคำนำหน้ามารดา</p></div>
+        <div class="field" data-f="mother"><label for="mother">ชื่อ-สกุลมารดา</label><p class="help">ไม่ต้องพิมพ์คำนำหน้า · ถ้าไม่ทราบใส่ -</p><input class="inp" id="mother" autocomplete="off"><p class="err">กรอกชื่อ-สกุลมารดา (ไม่ทราบใส่ -)</p></div>
+        <div class="field" data-f="gphone"><label for="gphone">เบอร์โทรศัพท์ผู้ปกครอง</label><p class="help">เบอร์ที่ติดต่อผู้ปกครองได้ · 10 หลัก ไม่ต้องมีขีด</p><input class="inp" id="gphone" inputmode="tel" maxlength="10" placeholder="0812345678" autocomplete="off"><p class="err">ใส่เบอร์ 10 หลัก ขึ้นต้นด้วย 0</p></div>
+        <div class="field" data-f="rel"><span class="lab">ความสัมพันธ์ผู้ปกครองกับนักเรียน</span><div class="chips" data-chips="rel:บิดา|มารดา|ปู่ / ย่า|ตา / ยาย|ลุง / ป้า / น้า / อา|พี่|อื่น ๆ"></div><p class="err">เลือกความสัมพันธ์</p></div>
+        <div class="field" data-f="relOther" id="relOtherBox" hidden><label for="relOther">ระบุความสัมพันธ์</label><input class="inp" id="relOther" autocomplete="off"><p class="err">ระบุความสัมพันธ์</p></div>
+      </section>
+
+      <!-- 4 -->
+      <section class="sec" id="s4">
+        <h2><span class="n">4</span>นำเอกสารไปใช้ทำอะไร</h2>
+        <div class="field" data-f="purpose"><span class="lab">ใช้สำหรับ</span><div class="chips three" data-chips="purpose:ยื่นศึกษาต่อ|ยื่นขอทุนการศึกษา|อื่น ๆ"></div><p class="err">เลือกวัตถุประสงค์</p></div>
+        <div class="row">
+          <div class="field" data-f="detail"><label for="detail" id="detailL">ระบุ</label><input class="inp" id="detail" autocomplete="off" placeholder="เลือกข้อด้านบนก่อน"><p class="err">กรอกรายละเอียด</p></div>
+          <div class="field" data-f="due"><label for="due">ต้องใช้เอกสารภายในวันที่</label><p class="help">เลือกได้ตั้งแต่ 3 วันทำการนับจากวันนี้ (ไม่รวมเสาร์–อาทิตย์)</p><select class="inp" id="due"></select><p class="err">เลือกวันที่ต้องใช้</p></div>
+        </div>
+      </section>
+
+      <!-- 5 -->
+      <section class="sec" id="s5">
+        <h2><span class="n">5</span>ยืนยันและส่ง</h2>
+        <div class="demo" id="demo">
+          <h3>ก่อนยืนยัน: เรื่องรูปถ่าย</h3>
+          <div class="rule">
+            <div class="yes"><h4>ต้องแนบรูป</h4><ul><li>ปพ.1 ฉบับปกติ</li><li>ปพ.7 ใบรับรองผลการศึกษา</li></ul></div>
+            <div><h4>ไม่ต้องแนบรูป</h4><ul><li data-pp1p hidden>ปพ.1 แบบ 1 หน้า</li><li>ปพ.7 ใบรับรองสภาพการเป็นนักเรียน</li></ul></div>
+          </div>
+          <p class="gwarn" id="dnote" hidden>เอกสารที่คุณเลือกตอนนี้ ไม่ต้องแนบรูป</p>
+          <div class="demo-grid">
+            <div class="pic" aria-hidden="true">
+              <div class="slip">
+                <div class="ln">เลขประจำตัว<b id="dsid">34521</b></div>
+                <div class="ln">ชื่อ<b id="dname">ด.ญ.ตัวอย่าง ใจดี</b></div>
+                <div class="ln">ชั้น/ห้อง<b id="dcls">ม.3/4</b></div>
+              </div>
+              <div class="ph"><i class="b"></i><i class="t"></i><i class="h"></i><i class="hd"></i></div>
+              <svg class="clip" viewBox="0 0 70 150" fill="none" stroke="#8C96A0" stroke-width="7" stroke-linecap="round"><path d="M22 120 V30 a13 13 0 0 1 26 0 V128 a20 20 0 0 1 -40 0 V40"/></svg>
+            </div>
+            <div>
+              <ol class="st">
+                <li><span class="hn">1</span><p>เขียน <b>เลขประจำตัว ชื่อ ชั้น/ห้อง</b> บนกระดาษที่วางไว้ข้างกล่อง</p></li>
+                <li><span class="hn">2</span><p>วางรูปบนกระดาษ แล้ว<b>หนีบคลิปที่ขอบรูป</b></p></li>
+                <li><span class="hn">3</span><p>หย่อนลง<b>กล่องรับรูป</b> หน้าห้องทะเบียน</p></li>
+              </ol>
+              <div class="warn">ไม่ต้องเขียนหลังรูป<br>ห้ามหนีบกลางรูป จะเป็นรอย</div>
+            </div>
+          </div>
+          <p class="cap" id="dcap">ตัวอย่างการเขียน ข้อมูลในกระดาษจะเปลี่ยนตามที่คุณกรอก</p>
+        </div>
+        <div class="field" data-f="ok">
+          <label class="agree"><input type="checkbox" id="ok"><span class="box"></span><span>ข้าพเจ้าขอรับรองว่าข้อมูลข้างต้นเป็นความจริง</span></label>
+          <p class="err">ติ๊กยืนยันก่อนส่ง</p>
+        </div>
+        <p class="err" id="sendErr" role="alert"></p>
+        <button class="go" id="go" type="submit">ส่งคำร้อง</button>
+        <p class="fine" id="fine">ส่งแล้วจะเช็กสถานะได้ด้วยเลขประจำตัวนักเรียน</p>
+      </section>
+    </form>
+
+    <section class="done" id="done" hidden>
+      <div class="arch2"><div class="tick"></div><h2>ส่งคำร้องแล้ว</h2></div>
+      <div class="keep">
+        <p class="keep-h">แคปหน้าจอนี้เก็บไว้</p>
+        <p class="keep-s">ใช้ดูว่าเอกสารของคุณเสร็จหรือยัง</p>
+        <div class="qrbox"><img alt="QR สำหรับเช็กสถานะเอกสาร" src="data:image/png;base64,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"></div>
+        <p class="keep-id">เลขประจำตัวนักเรียน<b id="rsid"></b></p>
+        <ol class="how">
+          <li>สแกน QR นี้<small>ถ้า QR อยู่ในรูปที่แคปไว้ เปิดตัวสแกน QR ใน LINE แล้วเลือกรูปนั้น</small></li>
+          <li>กรอกเลขประจำตัวนักเรียน</li>
+          <li>ถ้าขึ้นว่า <b>พร้อมรับ</b> มารับเอกสารได้ที่ห้องวิชาการ</li>
+        </ol>
+        <dl class="recap">
+          <div><dt>เอกสารที่ขอ</dt><dd><ul id="rdocs"></ul></dd></div>
+          <div><dt>ต้องใช้ภายใน</dt><dd id="rdue"></dd></div>
+        </dl>
+      </div>
+      <div class="todo" id="rpic">
+        <h3>อย่าลืม! ต้องแนบรูปถ่าย</h3>
+        <div class="rule">
+          <div class="yes"><h4>ต้องแนบรูป</h4><ul><li>ปพ.1 ฉบับปกติ</li><li>ปพ.7 ใบรับรองผลการศึกษา</li></ul></div>
+          <div><h4>ไม่ต้องแนบรูป</h4><ul><li data-pp1p hidden>ปพ.1 แบบ 1 หน้า</li><li>ปพ.7 ใบรับรองสภาพการเป็นนักเรียน</li></ul></div>
+        </div>
+        <h4 class="todo-h">วิธีส่งรูป</h4>
+        <ol>
+          <li>เตรียมรูปถ่ายนักเรียน ขนาด 3×4 ซม.</li>
+          <li>เขียนเลขประจำตัว ชื่อ ชั้น/ห้อง บนกระดาษที่วางไว้ข้างกล่อง</li>
+          <li>หนีบรูปติดกับกระดาษ โดยหนีบที่ขอบรูป</li>
+          <li>หย่อนลงกล่องรับรูปหน้าห้องทะเบียน</li>
+        </ol>
+        <p>ถ้ายังไม่ส่งรูป เอกสารที่ต้องติดรูปจะยังทำให้ไม่ได้</p>
+      </div>
+      <div class="nophoto" id="rnophoto" hidden>คำร้องนี้ไม่ต้องแนบรูป<span>รอเช็กสถานะได้เลย</span></div>
+      <div class="next">
+        <a class="btn2 fill" href="status.html" id="status">เช็กสถานะเอกสาร</a>
+        <button class="btn2" type="button" id="again">ส่งคำร้องใหม่</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbwxu1vgazQOhFoWM8VuMDXExVoPy7WhI9S2woFTZZbMPE391Uv96r0n4SK6KmKwIikh/exec';
+// body เป็นข้อความธรรมดา (ไม่ตั้ง header) เบราว์เซอร์จะไม่ส่ง preflight ซึ่ง Apps Script ตอบไม่ได้
+const api = body => fetch(API, { method: 'POST', body: JSON.stringify(body), credentials: 'omit' }).then(r => r.json());
+const $ = id => document.getElementById(id);
+const TH_MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+
+// ---- สร้างชิปเลือกข้อเดียว ----
+document.querySelectorAll('[data-chips]').forEach(box => {
+  const [name, list] = box.dataset.chips.split(':');
+  box.innerHTML = list.split('|').map((v, i) =>
+    `<input type="radio" name="${name}" id="${name}-${i}" value="${v}"><label for="${name}-${i}">${v}</label>`).join('');
+});
+
+// ---- วันเกิด ----
+const opt = (v, t) => `<option value="${v}">${t}</option>`;
+$('dd').innerHTML = opt('', 'วัน') + Array.from({length:31}, (_, i) => opt(i+1, i+1)).join('');
+$('dm').innerHTML = opt('', 'เดือน') + TH_MON_FULL.map((m, i) => opt(i+1, m)).join('');
+const beNow = new Date().getFullYear() + 543;
+$('dy').innerHTML = opt('', 'ปี พ.ศ.') + Array.from({length:22}, (_, i) => opt(beNow - 3 - i, beNow - 3 - i)).join('');
+
+// ---- วันที่ต้องใช้: รายการมาจากเซิร์ฟเวอร์ (วันนี้ + 3 วันทำการ · 45 วันทำการ) ----
+$('due').innerHTML = opt('', 'กำลังโหลดรายการวันที่…');
+api({ fn: 'formConfig' })
+  .then(cfg => { $('due').innerHTML = opt('', 'เลือกวันที่') + cfg.due.map(v => opt(v, v)).join(''); render(); })
+  .catch(() => { $('due').innerHTML = opt('', 'โหลดรายการวันที่ไม่สำเร็จ · รีเฟรชหน้า'); });
+
+// ---- การ์ด ปพ.1 แบบ 1 หน้า: ปิดหลังหมดช่วง ม.3 สมัครต่อ ม.4 · ปีหน้าจะเปิดให้เปลี่ยนเป็น true ----
+const SHOW_PP1P = false;
+document.querySelectorAll('[data-pp1p]').forEach(el => el.hidden = !SHOW_PP1P);
+
+// ---- สถานะ ----
+const radio = n => (document.querySelector(`input[name="${n}"]:checked`) || {}).value || '';
+const docs = () => [...document.querySelectorAll('input[name="doc"]:checked')];
+const needPhoto = () => docs().some(i => i.dataset.photo);
+const hasPP1 = () => $('doc-pp1').checked;
+const phoneOk = v => /^0\d{9}$/.test(v);
+// ปพ.1 แบบ 1 หน้า ขอได้เฉพาะ ม.3
+const gradeConflict = () => $('doc-pp1p').checked && !!radio('grade') && radio('grade') !== 'ม.3';
+let tried = false;
+
+const CHECKS = [
+  ['doc',    () => docs().length > 0],
+  ['terms',  () => !hasPP1() || +$('terms').value > 0, hasPP1],
+  ['prefix', () => !!radio('prefix')],
+  ['first',  () => $('first').value.trim() !== ''],
+  ['last',   () => $('last').value.trim() !== ''],
+  ['sid',    () => /^\d{5}$/.test($('sid').value)],
+  ['room',   () => $('room').value.trim() !== ''],
+  ['grade',  () => !!radio('grade') && !gradeConflict()],
+  ['dob',    () => $('dd').value && $('dm').value && $('dy').value],
+  ['phone',  () => phoneOk($('phone').value)],
+  ['father', () => $('father').value.trim() !== ''],
+  ['fpfxOther', () => $('fpfxOther').value.trim() !== '', () => $('fpfx').value === 'other'],
+  ['mpfx',   () => !!radio('mpfx')],
+  ['mother', () => $('mother').value.trim() !== ''],
+  ['rel',    () => !!radio('rel')],
+  ['relOther', () => $('relOther').value.trim() !== '', () => radio('rel') === 'อื่น ๆ'],
+  ['gphone', () => phoneOk($('gphone').value)],
+  ['purpose',() => !!radio('purpose')],
+  ['detail', () => $('detail').value.trim() !== ''],
+  ['due',    () => !!$('due').value],
+  ['ok',     () => $('ok').checked],
+];
+const active = c => !c[2] || c[2]();
+
+function render() {
+  // ส่วนที่โผล่ตามเงื่อนไข
+  $('termsBox').hidden = !hasPP1();
+  $('photo').hidden = !needPhoto();
+  $('relOtherBox').hidden = radio('rel') !== 'อื่น ๆ';
+  $('fpfxOtherBox').hidden = $('fpfx').value !== 'other';
+  $('roomHelp').textContent = radio('grade') ? `ห้องของ ${radio('grade')} เช่น 3` : 'เลือกชั้นด้านบนก่อน แล้วใส่เลขห้อง';
+
+  // ภาพตัวอย่างใบแนบรูป: ใช้ข้อมูลที่กรอกแล้ว ถ้ายังไม่กรอกใช้ข้อมูลตัวอย่าง
+  // เรื่องรูปก่อนกดยืนยัน (ผู้ใช้สั่ง 26 พ.ย. 2569): ต้องใช้รูป → กติกา + ภาพวิธีส่ง · ไม่ต้อง → ข้อความอย่างเดียว · ยังไม่เลือกเอกสาร → ไม่แสดง
+  $('demo').hidden = !docs().length;
+  $('demo').classList.toggle('nopic', !needPhoto());
+  $('dnote').hidden = needPhoto();
+  const nm = radio('prefix') && $('first').value.trim() && $('last').value.trim() ? `${radio('prefix')}${$('first').value.trim()} ${$('last').value.trim()}` : '';
+  const cl = radio('grade') && $('room').value ? `${radio('grade')}/${$('room').value}` : '';
+  const sd5 = $('sid').value.length === 5 ? $('sid').value : '';
+  $('dsid').textContent = sd5 || '34521'; $('dname').textContent = nm || 'ด.ญ.ตัวอย่าง ใจดี'; $('dcls').textContent = cl || 'ม.3/4';
+  $('dcap').textContent = sd5 && nm && cl ? 'ข้อมูลในกระดาษตรงกับที่คุณกรอก ลายมือเป็นตัวอย่าง' : 'ตัวอย่างการเขียน ข้อมูลในกระดาษจะเปลี่ยนตามที่คุณกรอก';
+  const p = radio('purpose');
+  $('detailL').textContent = p === 'ยื่นศึกษาต่อ' ? 'ชื่อสถานศึกษาที่จะยื่น' : p === 'ยื่นขอทุนการศึกษา' ? 'ชื่อทุน' : p ? 'ระบุ' : 'ระบุ (ชื่อสถานศึกษา / ชื่อทุน / อื่น ๆ)';
+  $('detail').placeholder = p === 'ยื่นศึกษาต่อ' ? 'เช่น โรงเรียน หรือมหาวิทยาลัย' : p === 'ยื่นขอทุนการศึกษา' ? 'เช่น ทุนเสมอภาค' : p ? 'ระบุรายละเอียด' : 'เลือกข้อด้านบนก่อน';
+
+  // ความคืบหน้า
+  const act = CHECKS.filter(active);
+  const done = act.filter(c => c[1]()).length;
+  ['pc','sc'].forEach(i => $(i).textContent = done);
+  ['pt','st'].forEach(i => $(i).textContent = act.length);
+  const w = (act.length ? done / act.length * 100 : 0) + '%';
+  $('pbar').style.width = w; $('sbar').style.width = w;
+
+  // สรุปสด
+  const sd = $('sdocs');
+  sd.className = docs().length ? '' : 'empty';
+  sd.innerHTML = docs().length ? '<ul>' + docs().map(i => `<li>${i.value}</li>`).join('') + '</ul>' : 'ยังไม่ได้เลือก';
+  const who = [radio('prefix') + ($('first').value.trim() ? $('first').value.trim() : ''), $('last').value.trim()].join(' ').trim();
+  const sw = $('swho'); sw.className = who ? '' : 'empty';
+  sw.textContent = who ? who + (radio('grade') ? ` · ${radio('grade')}/${$('room').value || '–'}` : '') : 'ยังไม่ได้กรอก';
+  const sdue = $('sdue'); sdue.className = $('due').value ? '' : 'empty';
+  sdue.textContent = $('due').value || 'ยังไม่ได้เลือก';
+  $('spic').hidden = !needPhoto();
+
+  // ข้อผิดพลาด (แสดงหลังกดส่งครั้งแรก)
+  CHECKS.forEach(c => {
+    const el = document.querySelector(`[data-f="${c[0]}"]`);
+    if (el) el.classList.toggle('bad', tried && active(c) && !c[1]());
+  });
+  // ชั้นขัดกับ ปพ.1 แบบ 1 หน้า → เตือนทันที ไม่ต้องรอกดส่ง
+  $('gradeWarn').hidden = !gradeConflict();
+  const gf = document.querySelector('[data-f="grade"]');
+  gf.querySelector('.err').textContent = gradeConflict() ? 'ปพ.1 แบบ 1 หน้า ขอได้เฉพาะ ม.3' : 'เลือกชั้น';
+  if (gradeConflict()) gf.classList.add('bad');
+}
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'sid' || e.target.id === 'room') e.target.value = e.target.value.replace(/\D/g, '').slice(0, e.target.maxLength);
+  if (e.target.id === 'phone' || e.target.id === 'gphone') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+  render();
+});
+document.addEventListener('change', render);
+
+// เลือก ปพ.1 แบบ 1 หน้า → ใส่ความประสงค์ให้เลย (ยังแก้เองได้)
+$('doc-pp1p').addEventListener('change', e => {
+  if (!e.target.checked) return;
+  if (!radio('purpose')) $('purpose-0').checked = true;
+  if (!$('detail').value.trim() && radio('purpose') === 'ยื่นศึกษาต่อ') $('detail').value = 'ม.4 โรงเรียนรัตนโกสินทร์สมโภชบางขุนเทียน';
+  render();
+});
+
+let terms = 0;
+const setTerms = n => { terms = Math.max(0, Math.min(12, n)); $('terms').value = terms || ''; $('tv').textContent = terms || '–'; $('tv').className = terms ? '' : 'empty'; render(); };
+$('tp').onclick = () => setTerms(terms + 1);
+$('tm').onclick = () => setTerms(terms - 1);
+
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  tried = true; render();
+  const bad = CHECKS.filter(c => active(c) && !c[1]())[0];
+  if (bad) {
+    const el = document.querySelector(`[data-f="${bad[0]}"]`);
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const focus = el.querySelector('input:not([type=hidden]),select,button');
+    if (focus) setTimeout(() => focus.focus({ preventScroll: true }), 350);
+    return;
+  }
+  send();
+});
+
+// ---- ส่งคำร้องไปเซิร์ฟเวอร์ ----
+function payload() {
+  const rel = radio('rel');
+  return {
+    docs: docs().map(i => i.dataset.key),
+    terms: hasPP1() ? +$('terms').value : 0,
+    prefix: radio('prefix'), first: $('first').value.trim(), last: $('last').value.trim(),
+    sid: $('sid').value, grade: radio('grade'), room: $('room').value,
+    dob: { d: +$('dd').value, m: +$('dm').value, y: +$('dy').value },
+    phone: $('phone').value,
+    fatherPrefix: $('fpfx').value === 'other' ? $('fpfxOther').value.trim() : $('fpfx').value,
+    father: $('father').value.trim(),
+    motherPrefix: radio('mpfx'), mother: $('mother').value.trim(),
+    guardianPhone: $('gphone').value,
+    guardianRel: rel === 'อื่น ๆ' ? $('relOther').value.trim() : rel,
+    purpose: radio('purpose'), detail: $('detail').value.trim(), due: $('due').value,
+  };
+}
+
+let sending = false;
+function send() {
+  if (sending) return;
+  sending = true;
+  const btn = $('go'), err = $('sendErr');
+  btn.disabled = true; btn.textContent = 'กำลังส่งคำร้อง…'; err.style.display = 'none';
+  const fail = msg => { sending = false; btn.disabled = false; btn.textContent = 'ส่งคำร้อง'; err.textContent = msg; err.style.display = 'block'; };
+  api({ fn: 'submitRequest', data: payload() })
+    .then(res => {
+      if (!res || res.error) return fail((res && res.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');
+      sending = false; btn.disabled = false; btn.textContent = 'ส่งคำร้อง';
+      // ติดป้ายรายเอกสารว่าต้องแนบรูปหรือไม่ จะได้ไม่สับสนเมื่อขอหลายแบบ
+      const needSet = new Set(docs().filter(i => i.dataset.photo).map(i => i.value));
+      $('rdocs').innerHTML = res.docs.map(d => `<li>${esc(d)}<span class="ptag${needSet.has(d) ? ' need' : ''}">${needSet.has(d) ? 'ต้องแนบรูป' : 'ไม่ต้องแนบรูป'}</span></li>`).join('');
+      $('rnophoto').hidden = !!res.photo;
+      $('rdue').textContent = res.due;
+      $('rsid').textContent = $('sid').value;
+      $('rpic').hidden = !res.photo;
+      $('f').hidden = true; document.querySelector('.sum').style.display = 'none'; $('prog').hidden = true;
+      $('done').hidden = false;
+      $('done').scrollIntoView({ behavior: 'smooth' });
+    }, () => fail('ระบบขัดข้อง ส่งไม่สำเร็จ กรุณาลองใหม่ ถ้ายังไม่ได้ ติดต่อห้องทะเบียน'));
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+$('again').onclick = () => {
+  $('f').reset(); setTerms(0); tried = false;
+  $('f').hidden = false; document.querySelector('.sum').style.display = ''; $('prog').hidden = false; $('done').hidden = true;
+  render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+setTerms(0);
+</script>
+</body>
+</html>

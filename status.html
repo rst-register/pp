@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>เช็กสถานะคำร้อง ปพ.1 / ปพ.7</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* หน้าเช็กสถานะคำร้อง ปพ.1 / ปพ.7 (นักเรียนกรอกเลขประจำตัว → POST ไป doPost ใน Code.gs · ไฟล์นี้โฮสต์นอก Apps Script เพื่อให้เปิดใน Facebook ได้) · ธีมเดียวกับหน้ากรอกคำร้อง
+   เค้าโครง: คอลัมน์เดียวกึ่งกลาง อ่านง่ายบนมือถือและโปรเจกเตอร์ */
+:root {
+  --forest:#0F3D2E; --forest-2:#164C39; --emerald:#1B6B47; --gold:#E2AE34; --gold-deep:#8A5F0A;
+  --red:#B8322A; --mist:#EEF2EC; --ink:#13241C; --mut:#5B6B62; --line:#D5DDD6; --white:#FFFFFF;
+  --pale:#F8FBF7; --cream:#FBF5E4; --soft:#C9D8CF; --redbg:#FBEDEB;
+  --display:'Anuphan','IBM Plex Sans Thai',sans-serif; --body:'IBM Plex Sans Thai',sans-serif;
+  color-scheme: light;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--mist); color:var(--ink); font:400 16px/1.55 var(--body); }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); z-index:30; background:var(--forest); }
+button, input { font:inherit; color:inherit; }
+:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+[hidden] { display:none !important; }
+.in { max-width:720px; margin:0 auto; padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)); }
+
+.bar { background:var(--forest); color:var(--white); border-bottom:3px solid var(--gold); }
+.bar .in { display:flex; align-items:center; gap:14px; padding-block:10px; }
+.bar img { width:40px; height:auto; display:block; }
+.bar b { display:block; font:600 18px/1.25 var(--display); }
+.bar span { display:block; font-size:14px; color:var(--soft); line-height:1.25; }
+.bar .tag { margin-left:auto; font:600 14px var(--display); color:var(--gold); text-align:right; }
+
+
+.hero { padding-block:30px 6px; }
+.hero p.k { margin:0 0 6px; font-size:14px; color:var(--emerald); font-weight:600; }
+h1 { margin:0; font:700 clamp(30px,6vw,42px)/1.12 var(--display); text-wrap:balance; }
+.lead { margin:10px 0 0; color:var(--mut); }
+
+form { display:grid; gap:10px; margin-top:22px; background:var(--white); border:1px solid var(--line); border-radius:6px; padding:22px 20px 22px; }
+label { font-weight:600; }
+.sid { width:100%; height:68px; padding:0 16px; background:var(--white); border:2px solid var(--forest); border-radius:6px; font:700 34px var(--display); letter-spacing:.5em; text-indent:.5em; text-align:center; color:var(--forest); }
+.sid::placeholder { color:#C3CCC7; }
+.sid:focus { outline:none; box-shadow:0 0 0 3px rgba(27,107,71,.2); border-color:var(--emerald); }
+.sid[aria-invalid="true"] { border-color:var(--red); background:var(--redbg); }
+.err { color:var(--red); font-size:14px; min-height:1.4em; margin:0; }
+.go { height:58px; border:0; border-bottom:4px solid var(--gold); border-radius:6px; background:var(--forest); color:var(--white); font:600 19px var(--display); cursor:pointer; }
+.go:hover { background:var(--emerald); }
+.go:disabled { opacity:.65; cursor:progress; }
+
+.results { margin-top:24px; display:grid; gap:16px; padding-bottom:48px; }
+.item { background:var(--white); border:1px solid var(--line); border-radius:6px; padding:22px 20px 20px; }
+.item.ready { border:3px solid var(--gold); }
+.item h2 { margin:0 0 8px; font:500 14px var(--body); color:var(--mut); }
+.docs { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.docs li { position:relative; padding-left:20px; font:600 20px/1.35 var(--display); }
+.docs li::before { content:""; position:absolute; left:2px; top:.6em; width:8px; height:8px; border-radius:50%; background:var(--gold); }
+.when { margin:10px 0 22px; color:var(--mut); font-size:14px; }
+
+.track { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(4,1fr); position:relative; }
+.track::before, .track::after { content:""; position:absolute; top:13px; left:12.5%; height:4px; border-radius:2px; }
+.track::before { right:12.5%; background:var(--line); }
+.track::after { width:calc(75% * var(--p, 0)); background:var(--emerald); }
+.track li { display:grid; justify-items:center; gap:8px; font-size:14px; color:var(--mut); position:relative; z-index:1; text-align:center; line-height:1.3; }
+.pip { width:30px; height:30px; border-radius:50%; border:3px solid var(--line); background:var(--white); display:grid; place-items:center; }
+.done .pip { border-color:var(--emerald); background:var(--emerald); }
+.done .pip::after { content:""; width:11px; height:6px; border-left:3px solid var(--white); border-bottom:3px solid var(--white); transform:rotate(-45deg) translate(1px,-1px); }
+.done { color:var(--forest); }
+.now { color:var(--ink); font-weight:600; }
+.now .pip { box-shadow:0 0 0 5px rgba(226,174,52,.35); }
+.ready .now .pip { background:var(--gold); border-color:var(--gold); }
+.ready .now .pip::after { border-color:var(--forest); }
+
+.msg { margin:20px 0 0; padding:12px 14px; border-radius:6px; background:var(--pale); color:var(--forest); border-left:5px solid var(--emerald); font-weight:500; }
+.msg.ready { background:var(--forest); color:var(--white); border-left-color:var(--gold); font:600 20px/1.35 var(--display); padding:16px 18px; }
+.msg.ready b { color:var(--gold); }
+.warn { margin:12px 0 0; padding:12px 14px; border-radius:6px; background:var(--cream); border:1px solid #ECDDB0; border-left:5px solid var(--gold-deep); color:var(--gold-deep); }
+.warn b { display:block; margin-bottom:2px; }
+.warn .why { margin-top:6px; white-space:pre-wrap; }
+.none { text-align:center; color:var(--mut); padding:28px 8px; background:var(--white); border:1px dashed var(--line); border-radius:6px; }
+.none strong { display:block; color:var(--ink); font:600 20px var(--display); margin-bottom:4px; }
+footer { text-align:center; color:var(--mut); font-size:14px; padding:0 16px 32px; }
+@media (max-width:420px) { .track li { font-size:13px; } .docs li { font-size:18px; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="in">
+    <img alt="" src="data:image/webp;base64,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">
+    <div><b>รร.รัตนโกสินทร์สมโภชบางขุนเทียน</b><span>งานทะเบียน · วัดผล</span></div>
+    <div class="tag">เช็กสถานะ<br>เอกสาร</div>
+  </div>
+</header>
+
+<main class="in">
+  <div class="hero">
+    <p class="k">งานทะเบียน</p>
+    <h1>เช็กสถานะคำร้อง<br>ปพ.1 / ปพ.7</h1>
+    <p class="lead">กรอกเลขประจำตัวนักเรียน แล้วดูได้เลยว่าเอกสารถึงขั้นไหนแล้ว</p>
+  </div>
+
+  <form id="f" novalidate>
+    <label for="sid">เลขประจำตัวนักเรียน <span style="font-weight:400;color:var(--mut)">(5 หลัก)</span></label>
+    <input class="sid" id="sid" inputmode="numeric" pattern="\d{5}" maxlength="5" autocomplete="off" placeholder="•••••" aria-describedby="err">
+    <p class="err" id="err" aria-live="polite"></p>
+    <button class="go" id="go" type="submit">ตรวจสอบ</button>
+  </form>
+  <div class="results" id="out" aria-live="polite"></div>
+</main>
+<footer>สงสัยเรื่องเอกสาร ติดต่อห้องวิชาการ</footer>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbwxu1vgazQOhFoWM8VuMDXExVoPy7WhI9S2woFTZZbMPE391Uv96r0n4SK6KmKwIikh/exec';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STEPS = ['รับเรื่อง', 'ปริ้นแล้ว', 'รอลงนาม', 'พร้อมรับ'];
+const MSG = [
+  'งานทะเบียนได้รับคำร้องแล้ว กำลังดำเนินการ',
+  'ปริ้นเอกสารแล้ว กำลังดำเนินการต่อ',
+  'เอกสารอยู่ระหว่างรอลงนาม',
+  '<b>เอกสารพร้อมแล้ว</b> มารับได้ที่ห้องวิชาการ',
+];
+const fmt = s => new Date(s).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+
+$('sid').addEventListener('input', e => {
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 5);
+  e.target.removeAttribute('aria-invalid'); $('err').textContent = '';
+});
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const sid = $('sid').value;
+  if (!/^\d{5}$/.test(sid)) {
+    $('sid').setAttribute('aria-invalid', 'true');
+    $('err').textContent = 'กรอกเลขประจำตัวให้ครบ 5 หลัก';
+    $('sid').focus(); return;
+  }
+  $('go').disabled = true; $('go').textContent = 'กำลังตรวจสอบ…';
+  // body เป็นข้อความธรรมดา (ไม่ตั้ง header) เบราว์เซอร์จะไม่ส่ง preflight ซึ่ง Apps Script ตอบไม่ได้
+  fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'lookupStatus', sid }), credentials: 'omit' })
+    .then(r => r.json())
+    .then(show)
+    .catch(() => { done(); $('err').textContent = 'ระบบขัดข้อง ลองใหม่อีกครั้ง'; });
+});
+
+function done() { $('go').disabled = false; $('go').textContent = 'ตรวจสอบ'; }
+
+// เตือนเรื่องรูป: รอรูป = ยังดำเนินการไม่ได้ · drop = เจ้าหน้าที่ปิดเรื่องเพราะไม่ได้รับรูป
+function alert_(it) {
+  const why = it.notice ? `<div class="why">${esc(it.notice)}</div>` : '';
+  if (it.photo === 'wait') return `<div class="warn" role="alert"><b>เอกสารของคุณยังไม่ดำเนินการ</b>เพราะยังไม่ได้รับรูปถ่าย 3×4 ซม. กรุณานำรูป พร้อมกระดาษเขียนเลขประจำตัว ชื่อ ชั้น/ห้อง ไปหย่อนที่กล่องหน้าห้องทะเบียน${why}</div>`;
+  if (it.photo === 'drop') return `<div class="warn"><b>คำร้องนี้ถูกพักไว้</b>เพราะยังไม่ได้รับรูปถ่ายและงานทะเบียนติดต่อไม่ได้ ถ้ายังต้องการเอกสาร ให้ติดต่อห้องวิชาการหรือส่งคำร้องใหม่${why}</div>`;
+  return it.notice ? `<div class="warn">${why}</div>` : '';
+}
+
+function show(res) {
+  done();
+  if (res.error) { $('err').textContent = res.error; return; }
+  if (!res.items.length) {
+    $('out').innerHTML = `<div class="none"><strong>ไม่พบคำร้องที่กำลังดำเนินการ</strong>ตรวจเลขประจำตัวอีกครั้ง หรือถ้ารับเอกสารไปแล้ว รายการจะไม่แสดง</div>`;
+    return;
+  }
+  $('out').innerHTML = res.items.map(it => {
+    const s = Math.min(3, Math.max(0, it.step || 0)), ready = s === 3;
+    const track = STEPS.map((label, i) =>
+      `<li class="${i <= s ? 'done' : ''}${i === s ? ' now' : ''}"${i === s ? ' aria-current="step"' : ''}><span class="pip" aria-hidden="true"></span>${label}</li>`).join('');
+    return `
+    <article class="item${ready ? ' ready' : ''}">
+      <h2>เอกสารที่ขอ</h2>
+      <ul class="docs">${it.docs.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+      <p class="when">ส่งคำร้องเมื่อ ${fmt(it.ts)}</p>
+      <ol class="track" style="--p:${s / 3}" aria-label="สถานะ: ${STEPS[s]}">${track}</ol>
+      <p class="msg${ready ? ' ready' : ''}">${MSG[s]}</p>${alert_(it)}
+    </article>`;
+  }).join('');
+}
+</script>
+</body>
+</html>
